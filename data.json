@@ -20,6 +20,13 @@
       "nameAr": "علاج طبيعي",
       "screen": "M",
       "order": 1797524995638
+    },
+    {
+      "id": "b668a471-f11c-43ae-9f37-127dbcff09f2",
+      "name": "Laboratory",
+      "nameAr": "معمل",
+      "screen": "M",
+      "order": 1797525017074
     }
   ]
 }
