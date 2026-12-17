@@ -27,6 +27,13 @@
       "nameAr": "معمل",
       "screen": "M",
       "order": 1797525017074
+    },
+    {
+      "id": "a1d302bf-cc3d-4173-bc7c-88bf490383d7",
+      "name": "Vascular",
+      "nameAr": "وعائي",
+      "screen": "R",
+      "order": 1797525037665
     }
   ]
 }
