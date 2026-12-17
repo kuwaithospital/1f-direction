@@ -34,6 +34,13 @@
       "nameAr": "وعائي",
       "screen": "R",
       "order": 1797525037665
+    },
+    {
+      "id": "c9040a7b-55fc-449f-9fe5-de20af857b4b",
+      "name": "General Surgery",
+      "nameAr": "الجراحة العامة",
+      "screen": "R",
+      "order": 1797525062377
     }
   ]
 }
