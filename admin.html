@@ -76,6 +76,7 @@
   </div>
 
   <div id="dbstatus" class="status">Not connected</div>
+  <p class="hint" id="changeTokenLink" style="display:none"><a href="#" id="changeTokenA" style="color:var(--muted)">Change / replace token</a></p>
 
   <div id="mainUi" style="display:none">
     <div class="tabs" id="tabsEl"></div>
@@ -143,6 +144,14 @@ document.getElementById('clearTokenBtn').addEventListener('click', () => {
   token = '';
   statusEl.textContent = 'Token cleared.';
   mainUi.style.display = 'none';
+  tokenbox.style.display = 'block';
+  changeTokenLink.style.display = 'none';
+});
+const changeTokenLink = document.getElementById('changeTokenLink');
+document.getElementById('changeTokenA').addEventListener('click', (ev) => {
+  ev.preventDefault();
+  tokenbox.style.display = 'block';
+  changeTokenLink.style.display = 'none';
 });
 
 function ghHeaders(){
@@ -204,6 +213,7 @@ async function init(){
     return;
   }
   tokenbox.style.display = 'none';
+  changeTokenLink.style.display = 'block';
   try{
     entries = await loadFromGithub();
     statusEl.textContent = 'Connected to GitHub.';
