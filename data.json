@@ -41,6 +41,13 @@
       "nameAr": "الجراحة العامة",
       "screen": "R",
       "order": 1797525062377
+    },
+    {
+      "id": "fa672514-337b-4320-8a3e-9e2644a84d3c",
+      "name": "Cardiology Clinic",
+      "nameAr": "عيادة أمراض القلب",
+      "screen": "L",
+      "order": 1797525203486
     }
   ]
 }
