@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kuwait Hospital Floor Directory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700;800&family=Noto+Kufi+Arabic:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#0b2545; --navy-dark:#061830; --navy-mid:#102f57;
+    --blue:#3aa0e0; --blue-dark:#1f6fa8; --white:#ffffff; --muted:#9fb8d6;
+    --board-text:#123a6b;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font-family:'Fira Sans',sans-serif;background:var(--navy-dark);color:var(--white)}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script type="module">
+const app = document.getElementById('app');
+
+/* Poll this file for changes made via admin.html. Cache-busted so hosts/CDNs don't serve stale data. */
+const DATA_URL = './data.json';
+const POLL_MS = 20000;
+
+function esc(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+const SCREENS = [
+  {id:'L', label:'Screen L', dirLabel:'Left', rotate:-90, arrowSide:'left'},
+  {id:'M', label:'Screen M', dirLabel:'Straight Ahead', rotate:0, arrowSide:'right'},
+  {id:'R', label:'Screen R', dirLabel:'Right', rotate:90, arrowSide:'right'}
+];
+function screenMeta(id){ return SCREENS.find(s => s.id === id) || SCREENS[0]; }
+
+function chevronSvg(size, color, rotate, animate){
+  const c1 = animate ? ' class="chev c1"' : '';
+  const c2 = animate ? ' class="chev c2"' : '';
+  return `<svg viewBox="0 0 100 86" width="${size}" height="${size * 0.86}" style="overflow:visible;transform:rotate(${rotate}deg)" aria-hidden="true">
+    <path${c1} d="M50 2 L94 40 L94 58 L50 24 L6 58 L6 40 Z" fill="${color}"/>
+    <path${c2} d="M50 30 L94 68 L94 86 L50 52 L6 86 L6 68 Z" fill="${color}"/>
+  </svg>`;
+}
+
+async function fetchEntries(){
+  try{
+    const res = await fetch(DATA_URL + '?t=' + Date.now(), {cache:'no-store'});
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const json = await res.json();
+    return Array.isArray(json.entries) ? json.entries : [];
+  }catch(e){
+    console.error('Failed to load data.json', e);
+    return null; // null = fetch failed, keep showing last good data
+  }
+}
+
+/* ---------- routing ---------- */
+function currentRoute(){
+  const h = (location.hash || '').replace('#','').trim();
+  const s = SCREENS.find(s => s.id === h.toUpperCase());
+  if (s) return {view:'screen', screen:s.id};
+  return {view:'hub'};
+}
+
+let pollTimer = null;
+function render(){
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  const route = currentRoute();
+  if (route.view === 'hub') renderHub();
+  else renderScreen(route.screen);
+}
+window.addEventListener('hashchange', render);
+
+/* ---------- hub ---------- */
+function renderHub(){
+  app.innerHTML = `
+  <style>
+    .hub{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:40px;text-align:center}
+    .hub h1{font-size:clamp(22px,4vw,34px);font-weight:800;margin:0 0 4px}
+    .hub p.sub{color:var(--muted);margin:0 0 20px;font-size:15px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;width:100%;max-width:640px}
+    .card{background:var(--navy-mid);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:26px 18px;text-decoration:none;color:var(--white);font-weight:700;font-size:18px;transition:background .15s}
+    .card:hover{background:var(--blue-dark)}
+    .card small{display:block;margin-top:6px;color:var(--muted);font-weight:500;font-size:13px}
+  </style>
+  <div class="hub">
+    <h1>Kuwait Hospital &mdash; Floor Directory</h1>
+    <p class="sub">Pick a screen to display. To edit the clinic list, open <code>admin.html</code> separately.</p>
+    <div class="grid">
+      <a class="card" href="#L">Screen L<small>Left board</small></a>
+      <a class="card" href="#M">Screen M<small>Straight-ahead board</small></a>
+      <a class="card" href="#R">Screen R<small>Right board</small></a>
+    </div>
+  </div>`;
+}
+
+/* ---------- screen display (ultra-wide bar signage) ---------- */
+function renderScreen(screenId){
+  const meta = screenMeta(screenId);
+  app.innerHTML = `
+  <style>
+    html, body { background:#eaf6fb; }
+    .board{
+      min-height:100vh;width:100%;display:flex;align-items:stretch;
+      background:
+        radial-gradient(circle at 15% 20%, rgba(255,255,255,.35), transparent 45%),
+        radial-gradient(circle at 85% 80%, rgba(255,255,255,.2), transparent 50%),
+        linear-gradient(135deg, #bfe9f7 0%, #8fd3ec 35%, #5fb8de 70%, #3a9fd4 100%);
+      color:var(--board-text);
+      overflow:hidden;
+    }
+    .arrowzone{flex:0 0 18%;display:flex;align-items:center;justify-content:flex-end;padding-right:1vw;min-width:90px;order:2}
+    .listzone{order:1}
+    .board.arrow-left .arrowzone{justify-content:flex-start;padding-left:1vw;padding-right:0;order:1}
+    .board.arrow-left .listzone{order:2}
+    .arrowzone svg{filter:drop-shadow(0 2px 2px rgba(0,0,0,.12))}
+    .chev{animation:chevFlow 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+    .chev.c2{animation-delay:.4s}
+    @keyframes chevFlow{
+      0%,100%{opacity:.3;transform:translateY(10px)}
+      50%{opacity:1;transform:translateY(-6px)}
+    }
+    .listzone{flex:1;display:flex;flex-direction:column;justify-content:center;padding:3vh 4vw;gap:clamp(8px,2.2vh,22px)}
+    .row{display:flex;align-items:baseline;justify-content:space-between;gap:3vw;border-bottom:2px solid rgba(18,58,107,.15);padding-bottom:clamp(6px,1.4vh,14px)}
+    .row:last-child{border-bottom:none}
+    .row .en{font-weight:700;font-size:clamp(18px,5.2vh,46px);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .row .ar{font-family:'Noto Kufi Arabic',sans-serif;direction:rtl;font-weight:700;font-size:clamp(18px,5.2vh,46px);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .empty{font-size:clamp(16px,3vh,26px);color:rgba(18,58,107,.5);font-weight:600}
+    .status{position:fixed;bottom:6px;right:10px;color:rgba(18,58,107,.3);font-size:11px}
+    .fsBtn{
+      position:fixed;top:10px;right:10px;z-index:20;
+      padding:8px 14px;border-radius:8px;border:none;
+      background:rgba(18,58,107,.55);color:#fff;font-weight:700;font-size:13px;
+      cursor:pointer;
+    }
+    .fsBtn.hidden{display:none}
+  </style>
+  <div class="board ${meta.arrowSide === 'left' ? 'arrow-left' : ''}">
+    <div class="arrowzone" id="arrowzone"></div>
+    <div class="listzone" id="listzone"><div class="empty">Loading&hellip;</div></div>
+    <div class="status" id="statusEl"></div>
+    <button class="fsBtn" id="fsBtn">&#10021; Fullscreen</button>
+  </div>`;
+
+  app.querySelector('#arrowzone').innerHTML = chevronSvg('min(14vw, 24vh)', '#123a6b', meta.rotate, true);
+  const listzone = app.querySelector('#listzone');
+  const statusEl = app.querySelector('#statusEl');
+
+  /* One-tap fullscreen: hides the browser's address bar / nav chrome on Android.
+     Works via the standard Fullscreen API (with vendor-prefixed fallbacks for older WebViews). */
+  const fsBtn = app.querySelector('#fsBtn');
+  function isFullscreen(){
+    return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+  }
+  function enterFullscreen(){
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+    if (req) { try{ req.call(el); }catch(e){} }
+  }
+  function syncFsBtn(){ fsBtn.classList.toggle('hidden', isFullscreen()); }
+  fsBtn.addEventListener('click', enterFullscreen);
+  ['fullscreenchange','webkitfullscreenchange','mozfullscreenchange','MSFullscreenChange'].forEach(ev =>
+    document.addEventListener(ev, syncFsBtn)
+  );
+  syncFsBtn();
+
+  function paint(entries){
+    const items = entries
+      .filter(e => e.screen === screenId)
+      .slice()
+      .sort((a,b) => (a.order||0) - (b.order||0));
+    listzone.innerHTML = items.length
+      ? items.map(e => `
+          <div class="row">
+            <span class="en">${esc(e.name)}</span>
+            ${e.nameAr ? `<span class="ar">${esc(e.nameAr)}</span>` : ''}
+          </div>`).join('')
+      : `<div class="empty">&nbsp;</div>`;
+  }
+
+  let lastGood = [];
+  async function poll(){
+    const entries = await fetchEntries();
+    if (entries !== null){
+      lastGood = entries;
+      paint(lastGood);
+      statusEl.textContent = '';
+    } else {
+      statusEl.textContent = 'offline \u2014 showing last loaded data';
+    }
+  }
+  poll();
+  pollTimer = setInterval(poll, POLL_MS);
+}
+
+render();
+</script>
+</body>
+</html>

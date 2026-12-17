@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Floor Directory &mdash; Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700;800&family=Noto+Kufi+Arabic:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#0b2545; --navy-dark:#061830; --navy-mid:#102f57;
+    --blue:#3aa0e0; --blue-dark:#1f6fa8; --white:#ffffff; --muted:#9fb8d6;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font-family:'Fira Sans',sans-serif;background:var(--navy-dark);color:var(--white)}
+  .wrap{min-height:100vh;padding:24px;max-width:760px;margin:0 auto}
+  .top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+  .top h1{font-size:20px;margin:0}
+  .back{color:var(--muted);text-decoration:none;font-size:14px}
+  .tabs{display:flex;gap:8px;margin-bottom:18px}
+  .tab{flex:1;text-align:center;padding:10px;border-radius:10px;background:var(--navy-mid);cursor:pointer;font-weight:700;border:1px solid rgba(255,255,255,.08)}
+  .tab.active{background:var(--blue-dark)}
+  .tab small{display:block;font-weight:500;color:var(--muted);font-size:11px;margin-top:2px}
+  .addrow{display:flex;gap:8px;flex-wrap:wrap;background:var(--navy-mid);padding:14px;border-radius:14px;margin-bottom:20px}
+  .addrow input{flex:1 1 220px;min-width:160px;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:var(--navy-dark);color:var(--white);font-size:15px;font-family:inherit}
+  .addrow input.ar{font-family:'Noto Kufi Arabic',sans-serif;direction:rtl;text-align:right}
+  .addbtn{padding:10px 18px;border-radius:8px;border:none;background:var(--blue);color:#06233d;font-weight:800;cursor:pointer;font-size:14px}
+  .addbtn:disabled{opacity:.5;cursor:not-allowed}
+  .list{margin-top:4px}
+  .item{display:flex;align-items:center;gap:8px;background:var(--navy-mid);border-radius:10px;padding:9px 12px;margin-bottom:8px}
+  .item span.name{flex:1;font-weight:600;font-size:14px}
+  .item span.nameAr{flex:1;font-family:'Noto Kufi Arabic',sans-serif;direction:rtl;text-align:right;font-weight:600;font-size:14px;color:var(--muted)}
+  .iconbtn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px;padding:2px 6px;line-height:1}
+  .iconbtn:hover{color:var(--white)}
+  .item.editing{flex-wrap:wrap}
+  .item.editing input{flex:1 1 220px;min-width:140px;padding:7px 9px;border-radius:7px;border:1px solid rgba(255,255,255,.15);background:var(--navy-dark);color:var(--white);font-size:14px;font-family:inherit}
+  .item.editing input.ar{font-family:'Noto Kufi Arabic',sans-serif;direction:rtl;text-align:right}
+  .empty{color:var(--muted);font-size:13px;padding:8px 2px}
+  .status{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .hint{color:var(--muted);font-size:12px;margin:-10px 0 16px}
+  .tokenbox{background:var(--navy-mid);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:16px;margin-bottom:20px}
+  .tokenbox h2{font-size:15px;margin:0 0 8px}
+  .tokenbox p{color:var(--muted);font-size:12.5px;margin:0 0 10px;line-height:1.5}
+  .tokenbox input{width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:var(--navy-dark);color:var(--white);font-size:14px;font-family:monospace;margin-bottom:8px}
+  .tokenbox .row{display:flex;gap:8px}
+  .tokenbox button{padding:9px 16px;border-radius:8px;border:none;background:var(--blue);color:#06233d;font-weight:700;cursor:pointer;font-size:13px}
+  .tokenbox button.secondary{background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--muted)}
+  .savingbar{position:fixed;top:0;left:0;right:0;background:var(--blue-dark);color:#fff;text-align:center;padding:6px;font-size:13px;font-weight:600;display:none}
+  .savingbar.show{display:block}
+</style>
+</head>
+<body>
+<div class="savingbar" id="savingbar">Saving to GitHub&hellip;</div>
+<div class="wrap">
+  <div class="top">
+    <h1>Floor Directory &mdash; Admin</h1>
+    <a class="back" href="index.html">&larr; View boards</a>
+  </div>
+
+  <div class="tokenbox" id="tokenbox">
+    <h2>Connect to GitHub</h2>
+    <p>
+      This admin page saves changes by committing to <code id="cfgPath"></code> in
+      <code id="cfgRepo"></code> using a GitHub <b>personal access token</b>.
+      The token is stored only in this browser (localStorage) &mdash; it is never sent anywhere except GitHub's API.<br>
+      Create one at <a href="https://github.com/settings/tokens?type=beta" target="_blank" style="color:#bfe3fb">github.com/settings/tokens</a>
+      (fine-grained, scoped to just this repo, with <b>Contents: Read and write</b> permission), then paste it below.
+    </p>
+    <input id="tokenInput" type="password" placeholder="github_pat_..." autocomplete="off" />
+    <div class="row">
+      <button id="saveTokenBtn">Save token</button>
+      <button class="secondary" id="clearTokenBtn">Clear token</button>
+    </div>
+  </div>
+
+  <div id="dbstatus" class="status">Not connected</div>
+
+  <div id="mainUi" style="display:none">
+    <div class="tabs" id="tabsEl"></div>
+    <p class="hint" id="hintEl"></p>
+    <div class="addrow">
+      <input id="clinicName" type="text" placeholder="Clinic name (English)" />
+      <input id="clinicNameAr" class="ar" type="text" placeholder="&#1575;&#1587;&#1605; &#1575;&#1604;&#1593;&#1610;&#1575;&#1583;&#1577; (&#1575;&#1582;&#1578;&#1610;&#1575;&#1585;&#1610;)" />
+      <button class="addbtn" id="addBtn" disabled>Add</button>
+    </div>
+    <div class="list" id="list"></div>
+  </div>
+</div>
+
+<script type="module">
+/* ====== CONFIGURE THIS FOR YOUR REPO ====== */
+const CONFIG = {
+  owner: 'YOUR_GITHUB_USERNAME',   // <-- put your GitHub username here
+  repo: '1f-direction',            // <-- matches the repo you're creating
+  branch: 'main',
+  path: 'data.json'
+};
+/* =========================================== */
+
+document.getElementById('cfgPath').textContent = CONFIG.path;
+document.getElementById('cfgRepo').textContent = `${CONFIG.owner}/${CONFIG.repo}`;
+
+function esc(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function uid(){
+  return (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now() + '-' + Math.random().toString(16).slice(2));
+}
+
+const SCREENS = [
+  {id:'L', label:'Screen L', dirLabel:'Left'},
+  {id:'M', label:'Screen M', dirLabel:'Straight Ahead'},
+  {id:'R', label:'Screen R', dirLabel:'Right'}
+];
+function screenMeta(id){ return SCREENS.find(s => s.id === id) || SCREENS[0]; }
+
+const TOKEN_KEY = 'floorDirectoryGithubToken';
+let token = localStorage.getItem(TOKEN_KEY) || '';
+let fileSha = null;     // current data.json blob sha, needed to commit an update
+let entries = [];       // in-memory copy of all entries
+let adminTab = 'L';
+let editingId = null;
+let editDraft = {name:'', nameAr:''};
+
+const tokenbox = document.getElementById('tokenbox');
+const tokenInput = document.getElementById('tokenInput');
+const statusEl = document.getElementById('dbstatus');
+const mainUi = document.getElementById('mainUi');
+const savingbar = document.getElementById('savingbar');
+
+document.getElementById('saveTokenBtn').addEventListener('click', () => {
+  const v = tokenInput.value.trim();
+  if (!v) return;
+  localStorage.setItem(TOKEN_KEY, v);
+  token = v;
+  tokenInput.value = '';
+  init();
+});
+document.getElementById('clearTokenBtn').addEventListener('click', () => {
+  localStorage.removeItem(TOKEN_KEY);
+  token = '';
+  statusEl.textContent = 'Token cleared.';
+  mainUi.style.display = 'none';
+});
+
+function ghHeaders(){
+  return {
+    'Authorization': 'Bearer ' + token,
+    'Accept': 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+}
+
+async function loadFromGithub(){
+  statusEl.textContent = 'Loading from GitHub\u2026';
+  const url = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}?ref=${CONFIG.branch}`;
+  const res = await fetch(url, {headers: ghHeaders()});
+  if (!res.ok){
+    const body = await res.text().catch(() => '');
+    throw new Error(`GitHub GET failed (${res.status}): ${body.slice(0,200)}`);
+  }
+  const json = await res.json();
+  fileSha = json.sha;
+  const content = decodeURIComponent(escape(atob(json.content.replace(/\n/g, ''))));
+  const parsed = JSON.parse(content || '{"entries":[]}');
+  return Array.isArray(parsed.entries) ? parsed.entries : [];
+}
+
+async function saveToGithub(newEntries, commitMessage){
+  savingbar.classList.add('show');
+  try{
+    const body = {entries: newEntries};
+    const contentB64 = btoa(unescape(encodeURIComponent(JSON.stringify(body, null, 2))));
+    const url = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}`;
+    const res = await fetch(url, {
+      method: 'PUT',
+      headers: {...ghHeaders(), 'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        message: commitMessage || 'Update floor directory data',
+        content: contentB64,
+        sha: fileSha,
+        branch: CONFIG.branch
+      })
+    });
+    if (!res.ok){
+      const errBody = await res.text().catch(() => '');
+      throw new Error(`GitHub PUT failed (${res.status}): ${errBody.slice(0,300)}`);
+    }
+    const json = await res.json();
+    fileSha = json.content.sha; // keep sha current for the next write
+    entries = newEntries;
+  } finally {
+    savingbar.classList.remove('show');
+  }
+}
+
+async function init(){
+  if (!token){
+    tokenbox.style.display = 'block';
+    mainUi.style.display = 'none';
+    statusEl.textContent = 'Paste a GitHub token above to connect.';
+    return;
+  }
+  tokenbox.style.display = 'none';
+  try{
+    entries = await loadFromGithub();
+    statusEl.textContent = 'Connected to GitHub.';
+    mainUi.style.display = 'block';
+    renderTabs();
+    renderList();
+  }catch(e){
+    statusEl.textContent = 'Error: ' + e.message;
+    tokenbox.style.display = 'block';
+  }
+}
+
+function renderTabs(){
+  const tabsEl = document.getElementById('tabsEl');
+  tabsEl.innerHTML = SCREENS.map(s =>
+    `<div class="tab ${s.id===adminTab?'active':''}" data-screen="${s.id}">${s.label}<small>${s.dirLabel}</small></div>`
+  ).join('');
+  tabsEl.querySelectorAll('.tab').forEach(el => {
+    el.addEventListener('click', () => { adminTab = el.dataset.screen; renderTabs(); renderList(); });
+  });
+  document.getElementById('hintEl').textContent =
+    `Entries added here appear on ${screenMeta(adminTab).label} with a ${screenMeta(adminTab).dirLabel.toLowerCase()} arrow. Arabic name is optional.`;
+}
+
+const nameInput = document.getElementById('clinicName');
+const nameArInput = document.getElementById('clinicNameAr');
+const addBtn = document.getElementById('addBtn');
+function refreshAddBtn(){ addBtn.disabled = !nameInput.value.trim() || !token; }
+nameInput.addEventListener('input', refreshAddBtn);
+
+addBtn.addEventListener('click', async () => {
+  const name = nameInput.value.trim();
+  const nameAr = nameArInput.value.trim();
+  if (!name) return;
+  addBtn.disabled = true;
+  try{
+    const newEntry = {id: uid(), name, nameAr, screen: adminTab, order: Date.now()};
+    const newEntries = [...entries, newEntry];
+    await saveToGithub(newEntries, `Add "${name}" to ${adminTab}`);
+    nameInput.value = '';
+    nameArInput.value = '';
+    renderList();
+  }catch(e){
+    alert('Could not save: ' + e.message);
+  }
+  refreshAddBtn();
+});
+
+function renderList(){
+  const listEl = document.getElementById('list');
+  const items = entries
+    .filter(e => e.screen === adminTab)
+    .slice()
+    .sort((a,b) => (a.order||0) - (b.order||0));
+
+  if (!items.length){ listEl.innerHTML = `<div class="empty">No clinics yet on ${screenMeta(adminTab).label}</div>`; return; }
+
+  listEl.innerHTML = items.map((e, i) => {
+    if (editingId === e.id){
+      return `
+      <div class="item editing" data-id="${e.id}">
+        <input class="editName" type="text" value="${esc(editDraft.name)}" placeholder="Clinic name (English)" />
+        <input class="editNameAr ar" type="text" value="${esc(editDraft.nameAr)}" placeholder="Arabic name" />
+        <button class="iconbtn" data-act="save" title="Save">&#10003;</button>
+        <button class="iconbtn" data-act="canceledit" title="Cancel">&times;</button>
+      </div>`;
+    }
+    return `
+    <div class="item" data-id="${e.id}">
+      <button class="iconbtn" data-act="up" ${i===0?'disabled style="opacity:.25"':''}>&uarr;</button>
+      <button class="iconbtn" data-act="down" ${i===items.length-1?'disabled style="opacity:.25"':''}>&darr;</button>
+      <span class="name">${esc(e.name)}</span>
+      <span class="nameAr">${esc(e.nameAr || '')}</span>
+      <button class="iconbtn" data-act="edit" title="Edit">&#9998;</button>
+      <button class="iconbtn" data-act="del" title="Delete">&times;</button>
+    </div>`;
+  }).join('');
+
+  listEl.querySelectorAll('.item').forEach((rowEl, i) => {
+    const id = rowEl.dataset.id;
+    const e = items[i];
+    if (rowEl.classList.contains('editing')){
+      const nEl = rowEl.querySelector('.editName');
+      const aEl = rowEl.querySelector('.editNameAr');
+      nEl.addEventListener('input', () => { editDraft.name = nEl.value; });
+      aEl.addEventListener('input', () => { editDraft.nameAr = aEl.value; });
+      nEl.focus();
+      nEl.setSelectionRange(nEl.value.length, nEl.value.length);
+      rowEl.querySelector('[data-act="save"]').addEventListener('click', async () => {
+        const name = editDraft.name.trim();
+        if (!name) { alert('Clinic name cannot be empty.'); return; }
+        try{
+          const newEntries = entries.map(x => x.id === id ? {...x, name, nameAr: editDraft.nameAr.trim()} : x);
+          await saveToGithub(newEntries, `Edit "${name}"`);
+          editingId = null;
+          renderList();
+        }catch(err){ alert('Could not save: ' + err.message); }
+      });
+      rowEl.querySelector('[data-act="canceledit"]').addEventListener('click', () => {
+        editingId = null; renderList();
+      });
+      return;
+    }
+    rowEl.querySelector('[data-act="edit"]').addEventListener('click', () => {
+      editingId = id;
+      editDraft = {name: e.name, nameAr: e.nameAr || ''};
+      renderList();
+    });
+    rowEl.querySelector('[data-act="del"]').addEventListener('click', async () => {
+      if (!confirm(`Delete "${e.name}"?`)) return;
+      try{
+        const newEntries = entries.filter(x => x.id !== id);
+        await saveToGithub(newEntries, `Delete "${e.name}"`);
+        renderList();
+      }catch(err){ alert('Could not delete: ' + err.message); }
+    });
+    const upBtn = rowEl.querySelector('[data-act="up"]');
+    const downBtn = rowEl.querySelector('[data-act="down"]');
+    if (upBtn && !upBtn.disabled) upBtn.addEventListener('click', () => swap(items, i, i-1));
+    if (downBtn && !downBtn.disabled) downBtn.addEventListener('click', () => swap(items, i, i+1));
+  });
+}
+
+async function swap(items, i, j){
+  const a = items[i], b = items[j];
+  if (!a || !b) return;
+  const aOrder = a.order || 0, bOrder = b.order || 0;
+  try{
+    const newEntries = entries.map(x => {
+      if (x.id === a.id) return {...x, order: bOrder};
+      if (x.id === b.id) return {...x, order: aOrder};
+      return x;
+    });
+    await saveToGithub(newEntries, 'Reorder entries');
+    renderList();
+  }catch(e){ alert('Could not reorder: ' + e.message); }
+}
+
+init();
+</script>
+</body>
+</html>
