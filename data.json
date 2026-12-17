@@ -13,6 +13,13 @@
       "nameAr": "نويرو",
       "screen": "L",
       "order": 1797524972996
+    },
+    {
+      "id": "fa25a4a8-580c-4133-b6e3-ea6fd05c83a6",
+      "name": "Physio",
+      "nameAr": "علاج طبيعي",
+      "screen": "M",
+      "order": 1797524995638
     }
   ]
 }
