@@ -65,7 +65,8 @@ async function fetchData(){
         sizeVh,
         fontEn: ['fira','arial'].includes(s.fontEn) ? s.fontEn : 'fira',
         fontAr: ['tajawal','cairo','kufi','arial'].includes(s.fontAr) ? s.fontAr : 'tajawal'
-      }
+      },
+      refreshAt: typeof json.refreshAt === 'number' ? json.refreshAt : 0
     };
   }catch(e){
     console.error('Failed to load data.json', e);
@@ -132,7 +133,7 @@ function renderScreen(screenId){
       color:var(--board-text);
       overflow:hidden;
     }
-    .boardMain{flex:1;display:flex;align-items:stretch;min-height:0}
+    .boardMain{flex:1;display:flex;align-items:stretch;min-height:0;min-width:0}
     .arrowzone{flex:0 0 18%;display:flex;align-items:center;justify-content:flex-end;padding-right:1vw;min-width:90px;order:2}
     .listzone{order:1}
     .board.arrow-left .arrowzone{justify-content:flex-start;padding-left:1vw;padding-right:0;order:1}
@@ -144,11 +145,11 @@ function renderScreen(screenId){
       0%,100%{opacity:.3;transform:translateY(10px)}
       50%{opacity:1;transform:translateY(-6px)}
     }
-    .listzone{flex:1;display:flex;flex-direction:column;justify-content:center;padding:3vh 4vw;gap:clamp(8px,2.2vh,22px)}
-    .row{display:flex;align-items:baseline;justify-content:space-between;gap:3vw;border-bottom:2px solid rgba(18,58,107,.15);padding-bottom:clamp(6px,1.4vh,14px)}
+    .listzone{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:center;padding:3vh 4vw;gap:clamp(8px,2.2vmin,60px)}
+    .row{display:flex;min-width:0;align-items:baseline;justify-content:space-between;gap:3vw;border-bottom:2px solid rgba(18,58,107,.15);padding-bottom:clamp(6px,1.4vmin,40px)}
     .row:last-child{border-bottom:none}
-    .row .en{font-family:var(--fontEn);font-weight:700;font-size:clamp(14px,calc(var(--nameSizeVh)*1vh),140px);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .row .ar{font-family:var(--fontAr);direction:rtl;font-weight:700;font-size:clamp(14px,calc(var(--nameSizeVh)*1vh),140px);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .row .en{min-width:0;flex:1 1 auto;font-family:var(--fontEn);font-weight:700;font-size:clamp(14px,calc(var(--nameSizeVh)*1vmin),320px);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .row .ar{min-width:0;flex:1 1 auto;font-family:var(--fontAr);direction:rtl;font-weight:700;font-size:clamp(14px,calc(var(--nameSizeVh)*1vmin),320px);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .empty{font-size:clamp(16px,3vh,26px);color:rgba(18,58,107,.5);font-weight:600}
     .ticker{flex:0 0 auto;height:7vh;min-height:46px;max-height:80px;background:var(--navy);border-top:2px solid rgba(255,255,255,.08);overflow:hidden;position:relative;display:none;align-items:center}
     .tickerTrack{display:flex;align-items:center;white-space:nowrap;will-change:transform;animation:tickerScroll 20s linear infinite}
@@ -162,6 +163,12 @@ function renderScreen(screenId){
       cursor:pointer;
     }
     .fsBtn.hidden{display:none}
+    .refreshBtn{
+      position:fixed;top:10px;right:128px;z-index:20;
+      padding:8px 14px;border-radius:8px;border:none;
+      background:rgba(18,58,107,.55);color:#fff;font-weight:700;font-size:13px;
+      cursor:pointer;
+    }
     .boardLogo{position:fixed;top:1.2vh;left:1.2vw;height:min(7vh,56px);z-index:5;filter:drop-shadow(0 1px 2px rgba(0,0,0,.15))}
   </style>
   <div class="board ${meta.arrowSide === 'left' ? 'arrow-left' : ''}">
@@ -174,6 +181,7 @@ function renderScreen(screenId){
     </div>
     <div class="status" id="statusEl"></div>
     <img class="boardLogo" src="kh-logo.png" alt="Kuwait Hospital">
+    <button class="refreshBtn" id="refreshBtn">&#8635; Refresh</button>
     <button class="fsBtn" id="fsBtn">&#10021; Fullscreen</button>
   </div>`;
 
@@ -219,6 +227,22 @@ function renderScreen(screenId){
   );
   syncFsBtn();
 
+  /* Manual refresh: forces a real network reload of this page (bypassing any
+     cached copy of index.html), not just a data re-fetch. Use this right after
+     uploading new index.html/admin.html so a board picks up the new code
+     immediately instead of waiting for the periodic safety reload below. */
+  function hardReload(){
+    location.href = location.pathname + '?r=' + Date.now() + location.hash;
+  }
+  app.querySelector('#refreshBtn').addEventListener('click', hardReload);
+
+  /* Safety net: the 20s poll below only re-fetches data.json (clinic list,
+     promo, size/font settings) — it can't pick up a code change (new index.html)
+     on its own. A full page reload every 15 minutes guarantees this board
+     self-heals onto the latest code/data without anyone visiting it, while
+     staying rare enough not to be a visible nuisance to patients walking by. */
+  setTimeout(hardReload, 15 * 60 * 1000);
+
   function paint(entries){
     const items = entries
       .filter(e => e.screen === screenId)
@@ -252,6 +276,15 @@ function renderScreen(screenId){
     });
   }
 
+  /* Remote "refresh all screens" trigger: the admin page writes a new
+     refreshAt timestamp into data.json. Every board already polls data.json,
+     so on the next poll (within ~20s) each board notices the timestamp
+     changed since its own last reload and hard-reloads itself. The seen
+     value is kept in localStorage so it survives the reload and isn't
+     re-triggered by itself. */
+  const REFRESH_KEY = 'fdLastRefreshAt';
+  let sawFirstPoll = false;
+
   let lastGood = {entries:[], promo:''};
   async function poll(){
     const data = await fetchData();
@@ -261,6 +294,16 @@ function renderScreen(screenId){
       paintTicker(lastGood.promo);
       applySettings(lastGood.settings);
       statusEl.textContent = '';
+
+      const remoteAt = data.refreshAt || 0;
+      const stored = Number(localStorage.getItem(REFRESH_KEY) || 0);
+      if (!sawFirstPoll){
+        sawFirstPoll = true;
+        if (!stored) localStorage.setItem(REFRESH_KEY, String(remoteAt));
+      } else if (remoteAt && remoteAt !== stored){
+        localStorage.setItem(REFRESH_KEY, String(remoteAt));
+        hardReload();
+      }
     } else {
       statusEl.textContent = 'offline \u2014 showing last loaded data';
     }
