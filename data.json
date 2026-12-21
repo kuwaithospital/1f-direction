@@ -1,67 +1,15 @@
 {
   "entries": [
-    {
-      "id": "9a58f60e-7d4f-4d0c-bf40-9d95501c7e84",
-      "name": "Nuero Clinic",
-      "nameAr": "نويرو",
-      "screen": "L",
-      "order": 1797524972996
-    },
-    {
-      "id": "fa25a4a8-580c-4133-b6e3-ea6fd05c83a6",
-      "name": "Physio",
-      "nameAr": "علاج طبيعي",
-      "screen": "M",
-      "order": 1797524995638
-    },
-    {
-      "id": "b668a471-f11c-43ae-9f37-127dbcff09f2",
-      "name": "Laboratory",
-      "nameAr": "معمل",
-      "screen": "M",
-      "order": 1797525017074
-    },
-    {
-      "id": "a1d302bf-cc3d-4173-bc7c-88bf490383d7",
-      "name": "Vascular",
-      "nameAr": "وعائي",
-      "screen": "R",
-      "order": 1797525037665
-    },
-    {
-      "id": "c9040a7b-55fc-449f-9fe5-de20af857b4b",
-      "name": "General Surgery",
-      "nameAr": "الجراحة العامة",
-      "screen": "R",
-      "order": 1797525062377
-    },
-    {
-      "id": "fa672514-337b-4320-8a3e-9e2644a84d3c",
-      "name": "Cardiology Clinic",
-      "nameAr": "عيادة أمراض القلب",
-      "screen": "L",
-      "order": 1797525203486
-    },
-    {
-      "id": "ade1cfa3-638e-4de7-934a-60a6da596df6",
-      "name": "Anesthesia Clinic",
-      "nameAr": "",
-      "screen": "L",
-      "order": 1797838039484
-    },
-    {
-      "id": "cfa53772-223c-4ab7-a082-ca21ff7355b6",
-      "name": "Clinic 3",
-      "nameAr": "",
-      "screen": "L",
-      "order": 1797841052501
-    }
+    { "id": "l-cardiac-01", "name": "Cardiac Clinic", "nameAr": "عيادة القلب", "screen": "L", "order": 1 },
+    { "id": "l-anesthesia-02", "name": "Anesthesia Clinic", "nameAr": "عيادة التخدير", "screen": "L", "order": 2 },
+    { "id": "l-neuro-03", "name": "Neuro Clinic", "nameAr": "عيادة الأعصاب", "screen": "L", "order": 3 },
+    { "id": "l-pain-04", "name": "Pain Management Clinic", "nameAr": "عيادة علاج الألم", "screen": "L", "order": 4 },
+    { "id": "m-physio-01", "name": "Physio", "nameAr": "علاج طبيعي", "screen": "M", "order": 1 },
+    { "id": "m-lab-02", "name": "Laboratory", "nameAr": "معمل", "screen": "M", "order": 2 },
+    { "id": "r-vasc-01", "name": "Vascular", "nameAr": "وعائي", "screen": "R", "order": 1 },
+    { "id": "r-surg-02", "name": "General Surgery", "nameAr": "الجراحة العامة", "screen": "R", "order": 2 }
   ],
   "promo": "",
-  "settings": {
-    "sizeVh": 30,
-    "fontEn": "fira",
-    "fontAr": "tajawal"
-  },
+  "settings": { "sizeVh": 30, "fontEn": "fira", "fontAr": "tajawal" },
   "refreshAt": 1797840546498
 }

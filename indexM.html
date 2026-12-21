@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kuwait Hospital Floor Directory — Screen M</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700;800&family=Tajawal:wght@500;700;800&family=Cairo:wght@600;700;800&family=Noto+Kufi+Arabic:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#0b2545; --navy-dark:#061830; --navy-mid:#102f57;
+    --blue:#3aa0e0; --blue-dark:#1f6fa8; --white:#ffffff; --muted:#9fb8d6;
+    --board-text:#123a6b;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font-family:'Fira Sans',sans-serif;background:var(--navy-dark);color:var(--white)}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script type="module">
+const app = document.getElementById('app');
+
+/* Poll this file for changes made via admin.html. Cache-busted so hosts/CDNs don't serve stale data. */
+const DATA_URL = './data.json';
+const POLL_MS = 20000;
+
+function esc(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+const SCREENS = [
+  {id:'L', label:'Screen L', dirLabel:'Left', rotate:-90, arrowSide:'left'},
+  {id:'M', label:'Screen M', dirLabel:'Straight Ahead', rotate:0, arrowSide:'right'},
+  {id:'R', label:'Screen R', dirLabel:'Right', rotate:90, arrowSide:'right'}
+];
+function screenMeta(id){ return SCREENS.find(s => s.id === id) || SCREENS[0]; }
+
+function chevronSvg(size, color, rotate, animate){
+  const c1 = animate ? ' class="chev c1"' : '';
+  const c2 = animate ? ' class="chev c2"' : '';
+  return `<svg viewBox="0 0 100 86" width="${size}" height="${size * 0.86}" style="overflow:visible;transform:rotate(${rotate}deg)" aria-hidden="true">
+    <path${c1} d="M50 2 L94 40 L94 58 L50 24 L6 58 L6 40 Z" fill="${color}"/>
+    <path${c2} d="M50 30 L94 68 L94 86 L50 52 L6 86 L6 68 Z" fill="${color}"/>
+  </svg>`;
+}
+
+async function fetchData(){
+  try{
+    const res = await fetch(DATA_URL + '?t=' + Date.now(), {cache:'no-store'});
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const json = await res.json();
+    const s = (json.settings && typeof json.settings === 'object') ? json.settings : {};
+    let sizeVh = Number(s.sizeVh);
+    if (!Number.isFinite(sizeVh)) sizeVh = 16;
+    sizeVh = Math.min(30, Math.max(10, sizeVh));
+    return {
+      entries: Array.isArray(json.entries) ? json.entries : [],
+      promo: typeof json.promo === 'string' ? json.promo : '',
+      settings: {
+        sizeVh,
+        fontEn: ['fira','arial'].includes(s.fontEn) ? s.fontEn : 'fira',
+        fontAr: ['tajawal','cairo','kufi','arial'].includes(s.fontAr) ? s.fontAr : 'tajawal'
+      },
+      refreshAt: typeof json.refreshAt === 'number' ? json.refreshAt : 0
+    };
+  }catch(e){
+    console.error('Failed to load data.json', e);
+    return null; // null = fetch failed, keep showing last good data
+  }
+}
+
+
+/* ---------- screen display (ultra-wide bar signage) ---------- */
+function renderScreen(screenId){
+  const meta = screenMeta(screenId);
+  app.innerHTML = `
+  <style>
+    html, body { background:#eaf6fb; }
+    .board{
+      --nameSizeVh:16; --fontEn:'Fira Sans',sans-serif; --fontAr:'Tajawal',sans-serif;
+      height:100vh;width:100%;display:flex;flex-direction:column;
+      background:
+        radial-gradient(circle at 15% 20%, rgba(255,255,255,.35), transparent 45%),
+        radial-gradient(circle at 85% 80%, rgba(255,255,255,.2), transparent 50%),
+        linear-gradient(135deg, #bfe9f7 0%, #8fd3ec 35%, #5fb8de 70%, #3a9fd4 100%);
+      color:var(--board-text);
+      overflow:hidden;
+    }
+    .boardMain{flex:1;display:flex;align-items:stretch;min-height:0;min-width:0}
+    .arrowzone{flex:0 0 18%;display:flex;align-items:center;justify-content:flex-end;padding-right:1vw;min-width:90px;order:2}
+    .listzone{order:1}
+    .board.arrow-left .arrowzone{justify-content:flex-start;padding-left:1vw;padding-right:0;order:1}
+    .board.arrow-left .listzone{order:2}
+    .arrowzone svg{filter:drop-shadow(0 2px 2px rgba(0,0,0,.12))}
+    .chev{animation:chevFlow 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+    .chev.c2{animation-delay:.4s}
+    @keyframes chevFlow{
+      0%,100%{opacity:.3;transform:translateY(10px)}
+      50%{opacity:1;transform:translateY(-6px)}
+    }
+    .listzone{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:center;padding:3vh 4vw;gap:clamp(8px,2.2vmin,60px)}
+    .row{display:flex;min-width:0;align-items:baseline;justify-content:space-between;gap:3vw;border-bottom:2px solid rgba(18,58,107,.15);padding-bottom:clamp(6px,1.4vmin,40px)}
+    .row:last-child{border-bottom:none}
+    .row .en{min-width:0;flex:1 1 auto;font-family:var(--fontEn);font-weight:700;font-size:clamp(14px,calc(var(--nameSizeVh)*1vmin),320px);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .row .ar{min-width:0;flex:1 1 auto;font-family:var(--fontAr);direction:rtl;font-weight:700;font-size:clamp(14px,calc(var(--nameSizeVh)*1vmin),320px);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .empty{font-size:clamp(16px,3vh,26px);color:rgba(18,58,107,.5);font-weight:600}
+    .ticker{flex:0 0 auto;height:7vh;min-height:46px;max-height:80px;background:var(--navy);border-top:2px solid rgba(255,255,255,.08);overflow:hidden;position:relative;display:none;align-items:center}
+    .tickerTrack{display:flex;align-items:center;white-space:nowrap;will-change:transform;animation:tickerScroll 20s linear infinite}
+    .tickerTrack span{font-size:clamp(15px,3vh,28px);font-weight:700;color:#fff;letter-spacing:.2px;padding-right:6vw;flex:0 0 auto}
+    @keyframes tickerScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+    .status{position:fixed;top:calc(min(7vh,56px) + 1.6vh);left:1.2vw;color:rgba(18,58,107,.35);font-size:11px;z-index:5}
+    .fsBtn{
+      position:fixed;top:10px;right:10px;z-index:20;
+      padding:8px 14px;border-radius:8px;border:none;
+      background:rgba(18,58,107,.55);color:#fff;font-weight:700;font-size:13px;
+      cursor:pointer;
+    }
+    .fsBtn.hidden{display:none}
+    .refreshBtn{
+      position:fixed;top:10px;right:128px;z-index:20;
+      padding:8px 14px;border-radius:8px;border:none;
+      background:rgba(18,58,107,.55);color:#fff;font-weight:700;font-size:13px;
+      cursor:pointer;
+    }
+    .boardLogo{position:fixed;top:1.2vh;left:1.2vw;height:min(7vh,56px);z-index:5;filter:drop-shadow(0 1px 2px rgba(0,0,0,.15))}
+  </style>
+  <div class="board ${meta.arrowSide === 'left' ? 'arrow-left' : ''}">
+    <div class="boardMain">
+      <div class="arrowzone" id="arrowzone"></div>
+      <div class="listzone" id="listzone"><div class="empty">Loading&hellip;</div></div>
+    </div>
+    <div class="ticker" id="ticker">
+      <div class="tickerTrack" id="tickerTrack"><span></span><span></span></div>
+    </div>
+    <div class="status" id="statusEl"></div>
+    <img class="boardLogo" src="kh-logo.png" alt="Kuwait Hospital">
+    <button class="refreshBtn" id="refreshBtn">&#8635; Refresh</button>
+    <button class="fsBtn" id="fsBtn">&#10021; Fullscreen</button>
+  </div>`;
+
+  app.querySelector('#arrowzone').innerHTML = chevronSvg('min(14vw, 24vh)', '#123a6b', meta.rotate, true);
+  const boardEl = app.querySelector('.board');
+  const FONT_EN_CSS = {fira: "'Fira Sans', sans-serif", arial: "Arial, Helvetica, sans-serif"};
+  const FONT_AR_CSS = {
+    tajawal: "'Tajawal', sans-serif",
+    cairo: "'Cairo', sans-serif",
+    kufi: "'Noto Kufi Arabic', sans-serif",
+    arial: "Arial, Tahoma, sans-serif"
+  };
+  let targetSizeVh = 16; // the admin-set size: used as-is when it fits, shrunk only as far as needed otherwise
+  function applySettings(settings){
+    targetSizeVh = (settings && settings.sizeVh) || 16;
+    const fontEn = (settings && settings.fontEn) || 'fira';
+    const fontAr = (settings && settings.fontAr) || 'tajawal';
+    boardEl.style.setProperty('--fontEn', FONT_EN_CSS[fontEn] || FONT_EN_CSS.fira);
+    boardEl.style.setProperty('--fontAr', FONT_AR_CSS[fontAr] || FONT_AR_CSS.tajawal);
+  }
+
+  /* Auto-fit: the admin size slider is one number shared by all 3 screens, but
+     each screen can hold a different number of clinics. Applying that number
+     literally would make a light screen look small (safe for a busy screen) or
+     a busy screen overflow (right for a light one). Instead, start from the
+     admin's size as a ceiling and only shrink THIS screen's text, in small
+     steps, until its rows actually fit the available height \u2014 so a 2-clinic
+     screen stays large and a 5-clinic screen shrinks just enough to all be
+     visible, with no manual per-screen tuning. */
+  function rowsOverflow(){
+    // Too tall for the screen (too many clinics), or any single name too wide
+    // for its half of the row (would otherwise silently truncate with "...")
+    // even though vertically there was room to spare \u2014 either counts as "doesn't fit".
+    if (listzone.scrollHeight > listzone.clientHeight + 1) return true;
+    const spans = listzone.querySelectorAll('.en, .ar');
+    for (const el of spans){
+      if (el.scrollWidth > el.clientWidth + 1) return true;
+    }
+    return false;
+  }
+  function autoFitRows(){
+    let vh = targetSizeVh;
+    boardEl.style.setProperty('--nameSizeVh', vh);
+    let guard = 0;
+    while (rowsOverflow() && vh > 8 && guard < 60){
+      vh -= 0.5;
+      boardEl.style.setProperty('--nameSizeVh', vh);
+      guard++;
+    }
+  }
+  const listzone = app.querySelector('#listzone');
+  const statusEl = app.querySelector('#statusEl');
+  const ticker = app.querySelector('#ticker');
+  const tickerTrack = app.querySelector('#tickerTrack');
+  const tickerSpans = tickerTrack.querySelectorAll('span');
+  let lastPromo = null;
+
+  /* One-tap fullscreen: hides the browser's address bar / nav chrome on Android.
+     Works via the standard Fullscreen API (with vendor-prefixed fallbacks for older WebViews). */
+  const fsBtn = app.querySelector('#fsBtn');
+  function isFullscreen(){
+    return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+  }
+  function enterFullscreen(){
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+    if (req) { try{ req.call(el); }catch(e){} }
+  }
+  function syncFsBtn(){ fsBtn.classList.toggle('hidden', isFullscreen()); }
+  fsBtn.addEventListener('click', enterFullscreen);
+  ['fullscreenchange','webkitfullscreenchange','mozfullscreenchange','MSFullscreenChange'].forEach(ev =>
+    document.addEventListener(ev, syncFsBtn)
+  );
+  syncFsBtn();
+
+  /* Manual refresh: forces a real network reload of this page (bypassing any
+     cached copy of index.html), not just a data re-fetch. Use this right after
+     uploading new index.html/admin.html so a board picks up the new code
+     immediately instead of waiting for the periodic safety reload below. */
+  function hardReload(){
+    location.href = location.pathname + '?r=' + Date.now() + location.hash;
+  }
+  app.querySelector('#refreshBtn').addEventListener('click', hardReload);
+
+  /* Safety net: the 20s poll below only re-fetches data.json (clinic list,
+     promo, size/font settings) — it can't pick up a code change (new index.html)
+     on its own. A full page reload every 15 minutes guarantees this board
+     self-heals onto the latest code/data without anyone visiting it, while
+     staying rare enough not to be a visible nuisance to patients walking by. */
+  setTimeout(hardReload, 15 * 60 * 1000);
+
+  function paint(entries){
+    const items = entries
+      .filter(e => e.screen === screenId)
+      .slice()
+      .sort((a,b) => (a.order||0) - (b.order||0));
+    listzone.innerHTML = items.length
+      ? items.map(e => `
+          <div class="row">
+            <span class="en">${esc(e.name)}</span>
+            ${e.nameAr ? `<span class="ar">${esc(e.nameAr)}</span>` : ''}
+          </div>`).join('')
+      : `<div class="empty">&nbsp;</div>`;
+  }
+
+  function paintTicker(promo){
+    const text = (promo || '').trim();
+    if (!text){
+      ticker.style.display = 'none';
+      lastPromo = '';
+      return;
+    }
+    ticker.style.display = 'flex';
+    if (text === lastPromo) return; // avoid restarting the animation every poll
+    lastPromo = text;
+    tickerSpans.forEach(s => { s.textContent = text; });
+    requestAnimationFrame(() => {
+      const singleWidth = tickerSpans[0].getBoundingClientRect().width;
+      const speed = 110; // px/sec
+      const duration = Math.max(10, singleWidth / speed);
+      tickerTrack.style.animationDuration = duration + 's';
+    });
+  }
+
+  /* Remote "refresh all screens" trigger: the admin page writes a new
+     refreshAt timestamp into data.json. Every board already polls data.json,
+     so on the next poll (within ~20s) each board notices the timestamp
+     changed since its own last reload and hard-reloads itself. The seen
+     value is kept in localStorage so it survives the reload and isn't
+     re-triggered by itself. */
+  const REFRESH_KEY = 'fdLastRefreshAt';
+  let sawFirstPoll = false;
+
+  let lastGood = {entries:[], promo:''};
+  async function poll(){
+    const data = await fetchData();
+    if (data !== null){
+      lastGood = data;
+      applySettings(lastGood.settings);
+      paint(lastGood.entries);
+      paintTicker(lastGood.promo);
+      autoFitRows();
+      statusEl.textContent = '';
+
+      const remoteAt = data.refreshAt || 0;
+      const stored = Number(localStorage.getItem(REFRESH_KEY) || 0);
+      if (!sawFirstPoll){
+        sawFirstPoll = true;
+        if (!stored) localStorage.setItem(REFRESH_KEY, String(remoteAt));
+      } else if (remoteAt && remoteAt !== stored){
+        localStorage.setItem(REFRESH_KEY, String(remoteAt));
+        hardReload();
+      }
+    } else {
+      statusEl.textContent = 'offline \u2014 showing last loaded data';
+    }
+  }
+  poll();
+  pollTimer = setInterval(poll, POLL_MS);
+
+  /* Re-run the fit once the real web fonts (Fira Sans / Tajawal / etc.) have
+     finished loading. Until then the browser measures rows using a fallback
+     font with different character widths, so the very first fit right after
+     a cold page load can be slightly off until this corrects it. */
+  if (document.fonts && document.fonts.ready){
+    document.fonts.ready.then(() => autoFitRows());
+  }
+}
+
+renderScreen('M');
+</script>
+</body>
+</html>
