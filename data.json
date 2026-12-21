@@ -45,8 +45,9 @@
   ],
   "promo": "",
   "settings": {
-    "sizeVh": 17,
+    "sizeVh": 22,
     "fontEn": "fira",
     "fontAr": "tajawal"
-  }
+  },
+  "refreshAt": 0
 }
