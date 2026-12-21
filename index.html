@@ -125,7 +125,7 @@ function renderScreen(screenId){
     html, body { background:#eaf6fb; }
     .board{
       --nameSizeVh:16; --fontEn:'Fira Sans',sans-serif; --fontAr:'Tajawal',sans-serif;
-      min-height:100vh;width:100%;display:flex;flex-direction:column;
+      height:100vh;width:100%;display:flex;flex-direction:column;
       background:
         radial-gradient(circle at 15% 20%, rgba(255,255,255,.35), transparent 45%),
         radial-gradient(circle at 85% 80%, rgba(255,255,255,.2), transparent 50%),
@@ -194,13 +194,43 @@ function renderScreen(screenId){
     kufi: "'Noto Kufi Arabic', sans-serif",
     arial: "Arial, Tahoma, sans-serif"
   };
+  let targetSizeVh = 16; // the admin-set size: used as-is when it fits, shrunk only as far as needed otherwise
   function applySettings(settings){
-    const sizeVh = (settings && settings.sizeVh) || 16;
+    targetSizeVh = (settings && settings.sizeVh) || 16;
     const fontEn = (settings && settings.fontEn) || 'fira';
     const fontAr = (settings && settings.fontAr) || 'tajawal';
-    boardEl.style.setProperty('--nameSizeVh', sizeVh);
     boardEl.style.setProperty('--fontEn', FONT_EN_CSS[fontEn] || FONT_EN_CSS.fira);
     boardEl.style.setProperty('--fontAr', FONT_AR_CSS[fontAr] || FONT_AR_CSS.tajawal);
+  }
+
+  /* Auto-fit: the admin size slider is one number shared by all 3 screens, but
+     each screen can hold a different number of clinics. Applying that number
+     literally would make a light screen look small (safe for a busy screen) or
+     a busy screen overflow (right for a light one). Instead, start from the
+     admin's size as a ceiling and only shrink THIS screen's text, in small
+     steps, until its rows actually fit the available height \u2014 so a 2-clinic
+     screen stays large and a 5-clinic screen shrinks just enough to all be
+     visible, with no manual per-screen tuning. */
+  function rowsOverflow(){
+    // Too tall for the screen (too many clinics), or any single name too wide
+    // for its half of the row (would otherwise silently truncate with "...")
+    // even though vertically there was room to spare \u2014 either counts as "doesn't fit".
+    if (listzone.scrollHeight > listzone.clientHeight + 1) return true;
+    const spans = listzone.querySelectorAll('.en, .ar');
+    for (const el of spans){
+      if (el.scrollWidth > el.clientWidth + 1) return true;
+    }
+    return false;
+  }
+  function autoFitRows(){
+    let vh = targetSizeVh;
+    boardEl.style.setProperty('--nameSizeVh', vh);
+    let guard = 0;
+    while (rowsOverflow() && vh > 8 && guard < 60){
+      vh -= 0.5;
+      boardEl.style.setProperty('--nameSizeVh', vh);
+      guard++;
+    }
   }
   const listzone = app.querySelector('#listzone');
   const statusEl = app.querySelector('#statusEl');
@@ -290,9 +320,10 @@ function renderScreen(screenId){
     const data = await fetchData();
     if (data !== null){
       lastGood = data;
+      applySettings(lastGood.settings);
       paint(lastGood.entries);
       paintTicker(lastGood.promo);
-      applySettings(lastGood.settings);
+      autoFitRows();
       statusEl.textContent = '';
 
       const remoteAt = data.refreshAt || 0;
@@ -310,6 +341,14 @@ function renderScreen(screenId){
   }
   poll();
   pollTimer = setInterval(poll, POLL_MS);
+
+  /* Re-run the fit once the real web fonts (Fira Sans / Tajawal / etc.) have
+     finished loading. Until then the browser measures rows using a fallback
+     font with different character widths, so the very first fit right after
+     a cold page load can be slightly off until this corrects it. */
+  if (document.fonts && document.fonts.ready){
+    document.fonts.ready.then(() => autoFitRows());
+  }
 }
 
 render();
