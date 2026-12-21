@@ -41,6 +41,13 @@
       "nameAr": "عيادة أمراض القلب",
       "screen": "L",
       "order": 1797525203486
+    },
+    {
+      "id": "ade1cfa3-638e-4de7-934a-60a6da596df6",
+      "name": "Anesthesia Clinic",
+      "nameAr": "",
+      "screen": "L",
+      "order": 1797838039484
     }
   ],
   "promo": "",
