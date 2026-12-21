@@ -42,5 +42,10 @@
       "screen": "L",
       "order": 1797525203486
     }
-  ]
+  ],
+  "promo": "",
+  "settings": {
+    "size": "xlarge",
+    "font": "brand"
+  }
 }
