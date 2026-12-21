@@ -6,7 +6,7 @@
 <title>Kuwait Hospital Floor Directory</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700;800&family=Noto+Kufi+Arabic:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
     --navy:#0b2545; --navy-dark:#061830; --navy-mid:#102f57;
@@ -49,12 +49,20 @@ function chevronSvg(size, color, rotate, animate){
   </svg>`;
 }
 
-async function fetchEntries(){
+async function fetchData(){
   try{
     const res = await fetch(DATA_URL + '?t=' + Date.now(), {cache:'no-store'});
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const json = await res.json();
-    return Array.isArray(json.entries) ? json.entries : [];
+    const s = (json.settings && typeof json.settings === 'object') ? json.settings : {};
+    return {
+      entries: Array.isArray(json.entries) ? json.entries : [],
+      promo: typeof json.promo === 'string' ? json.promo : '',
+      settings: {
+        size: ['small','normal','large','xlarge'].includes(s.size) ? s.size : 'normal',
+        font: s.font === 'system' ? 'system' : 'brand'
+      }
+    };
   }catch(e){
     console.error('Failed to load data.json', e);
     return null; // null = fetch failed, keep showing last good data
@@ -83,6 +91,8 @@ function renderHub(){
   app.innerHTML = `
   <style>
     .hub{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:40px;text-align:center}
+    .hub .logobadge{background:#fff;border-radius:20px;padding:14px 20px;display:inline-flex;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+    .hub .logobadge img{height:64px;display:block}
     .hub h1{font-size:clamp(22px,4vw,34px);font-weight:800;margin:0 0 4px}
     .hub p.sub{color:var(--muted);margin:0 0 20px;font-size:15px}
     .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;width:100%;max-width:640px}
@@ -91,6 +101,7 @@ function renderHub(){
     .card small{display:block;margin-top:6px;color:var(--muted);font-weight:500;font-size:13px}
   </style>
   <div class="hub">
+    <div class="logobadge"><img src="kh-logo.png" alt="Kuwait Hospital"></div>
     <h1>Kuwait Hospital &mdash; Floor Directory</h1>
     <p class="sub">Pick a screen to display. To edit the clinic list, open <code>admin.html</code> separately.</p>
     <div class="grid">
@@ -108,7 +119,8 @@ function renderScreen(screenId){
   <style>
     html, body { background:#eaf6fb; }
     .board{
-      min-height:100vh;width:100%;display:flex;align-items:stretch;
+      --nameScale:1; --fontEn:'Fira Sans',sans-serif; --fontAr:'Tajawal',sans-serif;
+      min-height:100vh;width:100%;display:flex;flex-direction:column;
       background:
         radial-gradient(circle at 15% 20%, rgba(255,255,255,.35), transparent 45%),
         radial-gradient(circle at 85% 80%, rgba(255,255,255,.2), transparent 50%),
@@ -116,6 +128,7 @@ function renderScreen(screenId){
       color:var(--board-text);
       overflow:hidden;
     }
+    .boardMain{flex:1;display:flex;align-items:stretch;min-height:0}
     .arrowzone{flex:0 0 18%;display:flex;align-items:center;justify-content:flex-end;padding-right:1vw;min-width:90px;order:2}
     .listzone{order:1}
     .board.arrow-left .arrowzone{justify-content:flex-start;padding-left:1vw;padding-right:0;order:1}
@@ -130,10 +143,14 @@ function renderScreen(screenId){
     .listzone{flex:1;display:flex;flex-direction:column;justify-content:center;padding:3vh 4vw;gap:clamp(8px,2.2vh,22px)}
     .row{display:flex;align-items:baseline;justify-content:space-between;gap:3vw;border-bottom:2px solid rgba(18,58,107,.15);padding-bottom:clamp(6px,1.4vh,14px)}
     .row:last-child{border-bottom:none}
-    .row .en{font-weight:700;font-size:clamp(18px,5.2vh,46px);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .row .ar{font-family:'Noto Kufi Arabic',sans-serif;direction:rtl;font-weight:700;font-size:clamp(18px,5.2vh,46px);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .row .en{font-family:var(--fontEn);font-weight:700;font-size:clamp(calc(18px*var(--nameScale)),calc(5.2vh*var(--nameScale)),calc(46px*var(--nameScale)));line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .row .ar{font-family:var(--fontAr);direction:rtl;font-weight:700;font-size:clamp(calc(18px*var(--nameScale)),calc(5.2vh*var(--nameScale)),calc(46px*var(--nameScale)));line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .empty{font-size:clamp(16px,3vh,26px);color:rgba(18,58,107,.5);font-weight:600}
-    .status{position:fixed;bottom:6px;right:10px;color:rgba(18,58,107,.3);font-size:11px}
+    .ticker{flex:0 0 auto;height:7vh;min-height:46px;max-height:80px;background:var(--navy);border-top:2px solid rgba(255,255,255,.08);overflow:hidden;position:relative;display:none;align-items:center}
+    .tickerTrack{display:flex;align-items:center;white-space:nowrap;will-change:transform;animation:tickerScroll 20s linear infinite}
+    .tickerTrack span{font-size:clamp(15px,3vh,28px);font-weight:700;color:#fff;letter-spacing:.2px;padding-right:6vw;flex:0 0 auto}
+    @keyframes tickerScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+    .status{position:fixed;top:calc(min(7vh,56px) + 1.6vh);left:1.2vw;color:rgba(18,58,107,.35);font-size:11px;z-index:5}
     .fsBtn{
       position:fixed;top:10px;right:10px;z-index:20;
       padding:8px 14px;border-radius:8px;border:none;
@@ -141,17 +158,42 @@ function renderScreen(screenId){
       cursor:pointer;
     }
     .fsBtn.hidden{display:none}
+    .boardLogo{position:fixed;top:1.2vh;left:1.2vw;height:min(7vh,56px);z-index:5;filter:drop-shadow(0 1px 2px rgba(0,0,0,.15))}
   </style>
   <div class="board ${meta.arrowSide === 'left' ? 'arrow-left' : ''}">
-    <div class="arrowzone" id="arrowzone"></div>
-    <div class="listzone" id="listzone"><div class="empty">Loading&hellip;</div></div>
+    <div class="boardMain">
+      <div class="arrowzone" id="arrowzone"></div>
+      <div class="listzone" id="listzone"><div class="empty">Loading&hellip;</div></div>
+    </div>
+    <div class="ticker" id="ticker">
+      <div class="tickerTrack" id="tickerTrack"><span></span><span></span></div>
+    </div>
     <div class="status" id="statusEl"></div>
+    <img class="boardLogo" src="kh-logo.png" alt="Kuwait Hospital">
     <button class="fsBtn" id="fsBtn">&#10021; Fullscreen</button>
   </div>`;
 
   app.querySelector('#arrowzone').innerHTML = chevronSvg('min(14vw, 24vh)', '#123a6b', meta.rotate, true);
+  const boardEl = app.querySelector('.board');
+  const SCALE_BY_SIZE = {small:0.78, normal:1, large:1.22, xlarge:1.45};
+  function applySettings(settings){
+    const sz = (settings && settings.size) || 'normal';
+    const fnt = (settings && settings.font) || 'brand';
+    boardEl.style.setProperty('--nameScale', SCALE_BY_SIZE[sz] || 1);
+    if (fnt === 'system'){
+      boardEl.style.setProperty('--fontEn', "Arial, Helvetica, sans-serif");
+      boardEl.style.setProperty('--fontAr', "Tahoma, Arial, sans-serif");
+    } else {
+      boardEl.style.setProperty('--fontEn', "'Fira Sans', sans-serif");
+      boardEl.style.setProperty('--fontAr', "'Tajawal', sans-serif");
+    }
+  }
   const listzone = app.querySelector('#listzone');
   const statusEl = app.querySelector('#statusEl');
+  const ticker = app.querySelector('#ticker');
+  const tickerTrack = app.querySelector('#tickerTrack');
+  const tickerSpans = tickerTrack.querySelectorAll('span');
+  let lastPromo = null;
 
   /* One-tap fullscreen: hides the browser's address bar / nav chrome on Android.
      Works via the standard Fullscreen API (with vendor-prefixed fallbacks for older WebViews). */
@@ -185,12 +227,33 @@ function renderScreen(screenId){
       : `<div class="empty">&nbsp;</div>`;
   }
 
-  let lastGood = [];
+  function paintTicker(promo){
+    const text = (promo || '').trim();
+    if (!text){
+      ticker.style.display = 'none';
+      lastPromo = '';
+      return;
+    }
+    ticker.style.display = 'flex';
+    if (text === lastPromo) return; // avoid restarting the animation every poll
+    lastPromo = text;
+    tickerSpans.forEach(s => { s.textContent = text; });
+    requestAnimationFrame(() => {
+      const singleWidth = tickerSpans[0].getBoundingClientRect().width;
+      const speed = 110; // px/sec
+      const duration = Math.max(10, singleWidth / speed);
+      tickerTrack.style.animationDuration = duration + 's';
+    });
+  }
+
+  let lastGood = {entries:[], promo:''};
   async function poll(){
-    const entries = await fetchEntries();
-    if (entries !== null){
-      lastGood = entries;
-      paint(lastGood);
+    const data = await fetchData();
+    if (data !== null){
+      lastGood = data;
+      paint(lastGood.entries);
+      paintTicker(lastGood.promo);
+      applySettings(lastGood.settings);
       statusEl.textContent = '';
     } else {
       statusEl.textContent = 'offline \u2014 showing last loaded data';

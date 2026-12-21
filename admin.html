@@ -6,7 +6,7 @@
 <title>Floor Directory &mdash; Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700;800&family=Noto+Kufi+Arabic:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
     --navy:#0b2545; --navy-dark:#061830; --navy-mid:#102f57;
@@ -17,6 +17,9 @@
   body{margin:0;font-family:'Fira Sans',sans-serif;background:var(--navy-dark);color:var(--white)}
   .wrap{min-height:100vh;padding:24px;max-width:760px;margin:0 auto}
   .top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+  .top .brand{display:flex;align-items:center;gap:12px}
+  .top .brand .logobadge{background:#fff;border-radius:10px;padding:5px 8px;display:flex;align-items:center}
+  .top .brand .logobadge img{height:30px;display:block}
   .top h1{font-size:20px;margin:0}
   .back{color:var(--muted);text-decoration:none;font-size:14px}
   .tabs{display:flex;gap:8px;margin-bottom:18px}
@@ -25,18 +28,18 @@
   .tab small{display:block;font-weight:500;color:var(--muted);font-size:11px;margin-top:2px}
   .addrow{display:flex;gap:8px;flex-wrap:wrap;background:var(--navy-mid);padding:14px;border-radius:14px;margin-bottom:20px}
   .addrow input{flex:1 1 220px;min-width:160px;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:var(--navy-dark);color:var(--white);font-size:15px;font-family:inherit}
-  .addrow input.ar{font-family:'Noto Kufi Arabic',sans-serif;direction:rtl;text-align:right}
+  .addrow input.ar{font-family:'Tajawal',sans-serif;direction:rtl;text-align:right}
   .addbtn{padding:10px 18px;border-radius:8px;border:none;background:var(--blue);color:#06233d;font-weight:800;cursor:pointer;font-size:14px}
   .addbtn:disabled{opacity:.5;cursor:not-allowed}
   .list{margin-top:4px}
   .item{display:flex;align-items:center;gap:8px;background:var(--navy-mid);border-radius:10px;padding:9px 12px;margin-bottom:8px}
   .item span.name{flex:1;font-weight:600;font-size:14px}
-  .item span.nameAr{flex:1;font-family:'Noto Kufi Arabic',sans-serif;direction:rtl;text-align:right;font-weight:600;font-size:14px;color:var(--muted)}
+  .item span.nameAr{flex:1;font-family:'Tajawal',sans-serif;direction:rtl;text-align:right;font-weight:600;font-size:14px;color:var(--muted)}
   .iconbtn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px;padding:2px 6px;line-height:1}
   .iconbtn:hover{color:var(--white)}
   .item.editing{flex-wrap:wrap}
   .item.editing input{flex:1 1 220px;min-width:140px;padding:7px 9px;border-radius:7px;border:1px solid rgba(255,255,255,.15);background:var(--navy-dark);color:var(--white);font-size:14px;font-family:inherit}
-  .item.editing input.ar{font-family:'Noto Kufi Arabic',sans-serif;direction:rtl;text-align:right}
+  .item.editing input.ar{font-family:'Tajawal',sans-serif;direction:rtl;text-align:right}
   .empty{color:var(--muted);font-size:13px;padding:8px 2px}
   .status{color:var(--muted);font-size:13px;margin-bottom:12px}
   .hint{color:var(--muted);font-size:12px;margin:-10px 0 16px}
@@ -55,7 +58,10 @@
 <div class="savingbar" id="savingbar">Saving to GitHub&hellip;</div>
 <div class="wrap">
   <div class="top">
-    <h1>Floor Directory &mdash; Admin</h1>
+    <div class="brand">
+      <span class="logobadge"><img src="kh-logo.png" alt="Kuwait Hospital"></span>
+      <h1>Floor Directory &mdash; Admin</h1>
+    </div>
     <a class="back" href="index.html">&larr; View boards</a>
   </div>
 
@@ -79,6 +85,38 @@
   <p class="hint" id="changeTokenLink" style="display:none"><a href="#" id="changeTokenA" style="color:var(--muted)">Change / replace token</a></p>
 
   <div id="mainUi" style="display:none">
+    <div class="tokenbox" id="promoBox">
+      <h2>Promo / advertisement</h2>
+      <p>Scrolls as a ticker along the bottom of <b>all 3 screens</b>. Mix English and Arabic if you like. Leave empty to hide the ticker.</p>
+      <textarea id="promoInput" rows="2" placeholder="e.g. Flu vaccinations now available at the Pharmacy" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:var(--navy-dark);color:var(--white);font-size:14px;font-family:inherit;resize:vertical"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button id="savePromoBtn">Save promo text</button>
+        <button class="secondary" id="clearPromoBtn">Clear / hide ticker</button>
+      </div>
+    </div>
+    <div class="tokenbox" id="displayBox">
+      <h2>Clinic name display</h2>
+      <p>Applies to the clinic name text on <b>all 3 screens</b>.</p>
+      <div class="row" style="flex-wrap:wrap;gap:12px;margin-bottom:10px">
+        <div style="flex:1 1 180px">
+          <label style="display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px">Text size</label>
+          <select id="sizeSelect" style="width:100%;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:var(--navy-dark);color:var(--white);font-size:14px;font-family:inherit">
+            <option value="small">Small</option>
+            <option value="normal">Normal (default)</option>
+            <option value="large">Large</option>
+            <option value="xlarge">Extra large</option>
+          </select>
+        </div>
+        <div style="flex:1 1 180px">
+          <label style="display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px">Font style</label>
+          <select id="fontSelect" style="width:100%;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:var(--navy-dark);color:var(--white);font-size:14px;font-family:inherit">
+            <option value="brand">Brand fonts (Fira Sans / Tajawal)</option>
+            <option value="system">System default (Arial / Tahoma)</option>
+          </select>
+        </div>
+      </div>
+      <button id="saveDisplayBtn">Save display settings</button>
+    </div>
     <div class="tabs" id="tabsEl"></div>
     <p class="hint" id="hintEl"></p>
     <div class="addrow">
@@ -121,6 +159,8 @@ const TOKEN_KEY = 'floorDirectoryGithubToken';
 let token = localStorage.getItem(TOKEN_KEY) || '';
 let fileSha = null;     // current data.json blob sha, needed to commit an update
 let entries = [];       // in-memory copy of all entries
+let promoText = '';     // in-memory copy of the scrolling promo/ad text
+let settings = {size:'normal', font:'brand'}; // in-memory copy of display settings (clinic name size/font, all screens)
 let adminTab = 'L';
 let editingId = null;
 let editDraft = {name:'', nameAr:''};
@@ -174,13 +214,23 @@ async function loadFromGithub(){
   fileSha = json.sha;
   const content = decodeURIComponent(escape(atob(json.content.replace(/\n/g, ''))));
   const parsed = JSON.parse(content || '{"entries":[]}');
-  return Array.isArray(parsed.entries) ? parsed.entries : [];
+  const s = (parsed.settings && typeof parsed.settings === 'object') ? parsed.settings : {};
+  return {
+    entries: Array.isArray(parsed.entries) ? parsed.entries : [],
+    promo: typeof parsed.promo === 'string' ? parsed.promo : '',
+    settings: {
+      size: ['small','normal','large','xlarge'].includes(s.size) ? s.size : 'normal',
+      font: s.font === 'system' ? 'system' : 'brand'
+    }
+  };
 }
 
-async function saveToGithub(newEntries, commitMessage){
+async function saveToGithub(newEntries, commitMessage, newPromo, newSettings){
+  if (newPromo === undefined) newPromo = promoText; // default: leave promo text untouched
+  if (newSettings === undefined) newSettings = settings; // default: leave display settings untouched
   savingbar.classList.add('show');
   try{
-    const body = {entries: newEntries};
+    const body = {entries: newEntries, promo: newPromo, settings: newSettings};
     const contentB64 = btoa(unescape(encodeURIComponent(JSON.stringify(body, null, 2))));
     const url = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}`;
     const res = await fetch(url, {
@@ -200,6 +250,8 @@ async function saveToGithub(newEntries, commitMessage){
     const json = await res.json();
     fileSha = json.content.sha; // keep sha current for the next write
     entries = newEntries;
+    promoText = newPromo;
+    settings = newSettings;
   } finally {
     savingbar.classList.remove('show');
   }
@@ -215,7 +267,13 @@ async function init(){
   tokenbox.style.display = 'none';
   changeTokenLink.style.display = 'block';
   try{
-    entries = await loadFromGithub();
+    const data = await loadFromGithub();
+    entries = data.entries;
+    promoText = data.promo;
+    promoInput.value = promoText;
+    settings = data.settings;
+    sizeSelect.value = settings.size;
+    fontSelect.value = settings.font;
     statusEl.textContent = 'Connected to GitHub.';
     mainUi.style.display = 'block';
     renderTabs();
@@ -336,6 +394,32 @@ function renderList(){
     if (downBtn && !downBtn.disabled) downBtn.addEventListener('click', () => swap(items, i, i+1));
   });
 }
+
+const promoInput = document.getElementById('promoInput');
+document.getElementById('savePromoBtn').addEventListener('click', async () => {
+  const text = promoInput.value.trim();
+  try{
+    await saveToGithub(entries, text ? 'Update promo text' : 'Clear promo text', text);
+    statusEl.textContent = 'Connected to GitHub. Promo text saved.';
+  }catch(e){ alert('Could not save promo text: ' + e.message); }
+});
+document.getElementById('clearPromoBtn').addEventListener('click', async () => {
+  promoInput.value = '';
+  try{
+    await saveToGithub(entries, 'Clear promo text', '');
+    statusEl.textContent = 'Connected to GitHub. Promo ticker hidden.';
+  }catch(e){ alert('Could not clear promo text: ' + e.message); }
+});
+
+const sizeSelect = document.getElementById('sizeSelect');
+const fontSelect = document.getElementById('fontSelect');
+document.getElementById('saveDisplayBtn').addEventListener('click', async () => {
+  const newSettings = {size: sizeSelect.value, font: fontSelect.value};
+  try{
+    await saveToGithub(entries, 'Update clinic name display settings', promoText, newSettings);
+    statusEl.textContent = 'Connected to GitHub. Display settings saved.';
+  }catch(e){ alert('Could not save display settings: ' + e.message); }
+});
 
 async function swap(items, i, j){
   const a = items[i], b = items[j];
