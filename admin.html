@@ -85,6 +85,12 @@
   <p class="hint" id="changeTokenLink" style="display:none"><a href="#" id="changeTokenA" style="color:var(--muted)">Change / replace token</a></p>
 
   <div id="mainUi" style="display:none">
+    <div class="tokenbox" id="remoteBox">
+      <h2>Remote control</h2>
+      <p>Force all 3 screens (L, M, R) to reload right now &mdash; useful right after you upload updated files, or if a screen looks stuck. Each screen checks for this within about 20 seconds, no need to visit them in person.</p>
+      <button id="refreshAllBtn">Refresh all 3 screens</button>
+      <span id="refreshAllStatus" class="hint" style="display:inline;margin:0 0 0 10px"></span>
+    </div>
     <div class="tokenbox" id="promoBox">
       <h2>Promo / advertisement</h2>
       <p>Scrolls as a ticker along the bottom of <b>all 3 screens</b>. Mix English and Arabic if you like. Leave empty to hide the ticker.</p>
@@ -168,6 +174,7 @@ let fileSha = null;     // current data.json blob sha, needed to commit an updat
 let entries = [];       // in-memory copy of all entries
 let promoText = '';     // in-memory copy of the scrolling promo/ad text
 let settings = {sizeVh:16, fontEn:'fira', fontAr:'tajawal'}; // in-memory copy of display settings (clinic name size/font, all screens)
+let refreshAt = 0;      // in-memory copy of the remote "refresh all screens" trigger timestamp
 let adminTab = 'L';
 let editingId = null;
 let editDraft = {name:'', nameAr:''};
@@ -232,19 +239,34 @@ async function loadFromGithub(){
       sizeVh,
       fontEn: ['fira','arial'].includes(s.fontEn) ? s.fontEn : 'fira',
       fontAr: ['tajawal','cairo','kufi','arial'].includes(s.fontAr) ? s.fontAr : 'tajawal'
-    }
+    },
+    refreshAt: typeof parsed.refreshAt === 'number' ? parsed.refreshAt : 0
   };
 }
 
-async function saveToGithub(newEntries, commitMessage, newPromo, newSettings){
+async function refreshFileSha(){
+  // Cheap GET of just the current file's SHA, without disturbing any in-memory
+  // state (entries/promo/settings/refreshAt) the caller is about to overwrite anyway.
+  const url = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}?ref=${CONFIG.branch}`;
+  const res = await fetch(url, {headers: ghHeaders()});
+  if (!res.ok){
+    const body = await res.text().catch(() => '');
+    throw new Error(`GitHub GET failed (${res.status}): ${body.slice(0,200)}`);
+  }
+  const json = await res.json();
+  fileSha = json.sha;
+}
+
+async function saveToGithub(newEntries, commitMessage, newPromo, newSettings, newRefreshAt){
   if (newPromo === undefined) newPromo = promoText; // default: leave promo text untouched
   if (newSettings === undefined) newSettings = settings; // default: leave display settings untouched
+  if (newRefreshAt === undefined) newRefreshAt = refreshAt; // default: leave refresh trigger untouched
   savingbar.classList.add('show');
   try{
-    const body = {entries: newEntries, promo: newPromo, settings: newSettings};
+    const body = {entries: newEntries, promo: newPromo, settings: newSettings, refreshAt: newRefreshAt};
     const contentB64 = btoa(unescape(encodeURIComponent(JSON.stringify(body, null, 2))));
     const url = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}`;
-    const res = await fetch(url, {
+    const doPut = () => fetch(url, {
       method: 'PUT',
       headers: {...ghHeaders(), 'Content-Type': 'application/json'},
       body: JSON.stringify({
@@ -254,6 +276,17 @@ async function saveToGithub(newEntries, commitMessage, newPromo, newSettings){
         branch: CONFIG.branch
       })
     });
+    let res = await doPut();
+    if (res.status === 409){
+      // Someone/something else (another tab, a previous save) changed data.json on
+      // GitHub since we last fetched it, so our remembered sha is stale. This is not
+      // a data conflict for us: we always write the whole file with our own complete,
+      // current in-memory state (entries/promo/settings/refreshAt) layered on top of
+      // whatever's there, so simply grabbing the latest sha and retrying once is safe
+      // and loses nothing. Only if it fails a second time do we surface an error.
+      await refreshFileSha();
+      res = await doPut();
+    }
     if (!res.ok){
       const errBody = await res.text().catch(() => '');
       throw new Error(`GitHub PUT failed (${res.status}): ${errBody.slice(0,300)}`);
@@ -263,6 +296,7 @@ async function saveToGithub(newEntries, commitMessage, newPromo, newSettings){
     entries = newEntries;
     promoText = newPromo;
     settings = newSettings;
+    refreshAt = newRefreshAt;
   } finally {
     savingbar.classList.remove('show');
   }
@@ -283,6 +317,7 @@ async function init(){
     promoText = data.promo;
     promoInput.value = promoText;
     settings = data.settings;
+    refreshAt = data.refreshAt;
     sizeRange.value = settings.sizeVh;
     sizeNumber.value = settings.sizeVh;
     fontEnSelect.value = settings.fontEn;
@@ -407,6 +442,15 @@ function renderList(){
     if (downBtn && !downBtn.disabled) downBtn.addEventListener('click', () => swap(items, i, i+1));
   });
 }
+
+const refreshAllStatus = document.getElementById('refreshAllStatus');
+document.getElementById('refreshAllBtn').addEventListener('click', async () => {
+  refreshAllStatus.textContent = 'Sending\u2026';
+  try{
+    await saveToGithub(entries, 'Trigger remote screen refresh', promoText, settings, Date.now());
+    refreshAllStatus.textContent = 'Done \u2014 screens will reload within ~20 seconds.';
+  }catch(e){ refreshAllStatus.textContent = ''; alert('Could not trigger refresh: ' + e.message); }
+});
 
 const promoInput = document.getElementById('promoInput');
 document.getElementById('savePromoBtn').addEventListener('click', async () => {
