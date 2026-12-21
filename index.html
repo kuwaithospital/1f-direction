@@ -6,7 +6,7 @@
 <title>Kuwait Hospital Floor Directory</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700;800&family=Tajawal:wght@500;700;800&family=Cairo:wght@600;700;800&family=Noto+Kufi+Arabic:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
     --navy:#0b2545; --navy-dark:#061830; --navy-mid:#102f57;
@@ -55,12 +55,16 @@ async function fetchData(){
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const json = await res.json();
     const s = (json.settings && typeof json.settings === 'object') ? json.settings : {};
+    let sizeVh = Number(s.sizeVh);
+    if (!Number.isFinite(sizeVh)) sizeVh = 16;
+    sizeVh = Math.min(30, Math.max(10, sizeVh));
     return {
       entries: Array.isArray(json.entries) ? json.entries : [],
       promo: typeof json.promo === 'string' ? json.promo : '',
       settings: {
-        size: ['small','normal','large','xlarge'].includes(s.size) ? s.size : 'normal',
-        font: s.font === 'system' ? 'system' : 'brand'
+        sizeVh,
+        fontEn: ['fira','arial'].includes(s.fontEn) ? s.fontEn : 'fira',
+        fontAr: ['tajawal','cairo','kufi','arial'].includes(s.fontAr) ? s.fontAr : 'tajawal'
       }
     };
   }catch(e){
@@ -119,7 +123,7 @@ function renderScreen(screenId){
   <style>
     html, body { background:#eaf6fb; }
     .board{
-      --nameScale:1; --fontEn:'Fira Sans',sans-serif; --fontAr:'Tajawal',sans-serif;
+      --nameSizeVh:16; --fontEn:'Fira Sans',sans-serif; --fontAr:'Tajawal',sans-serif;
       min-height:100vh;width:100%;display:flex;flex-direction:column;
       background:
         radial-gradient(circle at 15% 20%, rgba(255,255,255,.35), transparent 45%),
@@ -143,8 +147,8 @@ function renderScreen(screenId){
     .listzone{flex:1;display:flex;flex-direction:column;justify-content:center;padding:3vh 4vw;gap:clamp(8px,2.2vh,22px)}
     .row{display:flex;align-items:baseline;justify-content:space-between;gap:3vw;border-bottom:2px solid rgba(18,58,107,.15);padding-bottom:clamp(6px,1.4vh,14px)}
     .row:last-child{border-bottom:none}
-    .row .en{font-family:var(--fontEn);font-weight:700;font-size:clamp(calc(18px*var(--nameScale)),calc(5.2vh*var(--nameScale)),calc(46px*var(--nameScale)));line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .row .ar{font-family:var(--fontAr);direction:rtl;font-weight:700;font-size:clamp(calc(18px*var(--nameScale)),calc(5.2vh*var(--nameScale)),calc(46px*var(--nameScale)));line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .row .en{font-family:var(--fontEn);font-weight:700;font-size:clamp(14px,calc(var(--nameSizeVh)*1vh),140px);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .row .ar{font-family:var(--fontAr);direction:rtl;font-weight:700;font-size:clamp(14px,calc(var(--nameSizeVh)*1vh),140px);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .empty{font-size:clamp(16px,3vh,26px);color:rgba(18,58,107,.5);font-weight:600}
     .ticker{flex:0 0 auto;height:7vh;min-height:46px;max-height:80px;background:var(--navy);border-top:2px solid rgba(255,255,255,.08);overflow:hidden;position:relative;display:none;align-items:center}
     .tickerTrack{display:flex;align-items:center;white-space:nowrap;will-change:transform;animation:tickerScroll 20s linear infinite}
@@ -175,18 +179,20 @@ function renderScreen(screenId){
 
   app.querySelector('#arrowzone').innerHTML = chevronSvg('min(14vw, 24vh)', '#123a6b', meta.rotate, true);
   const boardEl = app.querySelector('.board');
-  const SCALE_BY_SIZE = {small:0.78, normal:1, large:1.22, xlarge:1.45};
+  const FONT_EN_CSS = {fira: "'Fira Sans', sans-serif", arial: "Arial, Helvetica, sans-serif"};
+  const FONT_AR_CSS = {
+    tajawal: "'Tajawal', sans-serif",
+    cairo: "'Cairo', sans-serif",
+    kufi: "'Noto Kufi Arabic', sans-serif",
+    arial: "Arial, Tahoma, sans-serif"
+  };
   function applySettings(settings){
-    const sz = (settings && settings.size) || 'normal';
-    const fnt = (settings && settings.font) || 'brand';
-    boardEl.style.setProperty('--nameScale', SCALE_BY_SIZE[sz] || 1);
-    if (fnt === 'system'){
-      boardEl.style.setProperty('--fontEn', "Arial, Helvetica, sans-serif");
-      boardEl.style.setProperty('--fontAr', "Tahoma, Arial, sans-serif");
-    } else {
-      boardEl.style.setProperty('--fontEn', "'Fira Sans', sans-serif");
-      boardEl.style.setProperty('--fontAr', "'Tajawal', sans-serif");
-    }
+    const sizeVh = (settings && settings.sizeVh) || 16;
+    const fontEn = (settings && settings.fontEn) || 'fira';
+    const fontAr = (settings && settings.fontAr) || 'tajawal';
+    boardEl.style.setProperty('--nameSizeVh', sizeVh);
+    boardEl.style.setProperty('--fontEn', FONT_EN_CSS[fontEn] || FONT_EN_CSS.fira);
+    boardEl.style.setProperty('--fontAr', FONT_AR_CSS[fontAr] || FONT_AR_CSS.tajawal);
   }
   const listzone = app.querySelector('#listzone');
   const statusEl = app.querySelector('#statusEl');

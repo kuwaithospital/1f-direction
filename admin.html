@@ -98,20 +98,27 @@
       <h2>Clinic name display</h2>
       <p>Applies to the clinic name text on <b>all 3 screens</b>.</p>
       <div class="row" style="flex-wrap:wrap;gap:12px;margin-bottom:10px">
-        <div style="flex:1 1 180px">
-          <label style="display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px">Text size</label>
-          <select id="sizeSelect" style="width:100%;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:var(--navy-dark);color:var(--white);font-size:14px;font-family:inherit">
-            <option value="small">Small</option>
-            <option value="normal">Normal (default)</option>
-            <option value="large">Large</option>
-            <option value="xlarge">Extra large</option>
+        <div style="flex:1 1 220px">
+          <label style="display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px">Text size (10&ndash;30 &mdash; bigger number = bigger text)</label>
+          <div style="display:flex;align-items:center;gap:10px">
+            <input id="sizeRange" type="range" min="10" max="30" step="1" style="flex:1" />
+            <input id="sizeNumber" type="number" min="10" max="30" step="1" style="width:64px;padding:8px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:var(--navy-dark);color:var(--white);font-size:14px;font-family:inherit;text-align:center" />
+          </div>
+        </div>
+        <div style="flex:1 1 170px">
+          <label style="display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px">English font</label>
+          <select id="fontEnSelect" style="width:100%;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:var(--navy-dark);color:var(--white);font-size:14px;font-family:inherit">
+            <option value="fira">Fira Sans (brand)</option>
+            <option value="arial">Arial</option>
           </select>
         </div>
-        <div style="flex:1 1 180px">
-          <label style="display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px">Font style</label>
-          <select id="fontSelect" style="width:100%;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:var(--navy-dark);color:var(--white);font-size:14px;font-family:inherit">
-            <option value="brand">Brand fonts (Fira Sans / Tajawal)</option>
-            <option value="system">System default (Arial / Tahoma)</option>
+        <div style="flex:1 1 170px">
+          <label style="display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px">Arabic font</label>
+          <select id="fontArSelect" style="width:100%;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:var(--navy-dark);color:var(--white);font-size:14px;font-family:inherit">
+            <option value="tajawal">Tajawal (brand)</option>
+            <option value="cairo">Cairo</option>
+            <option value="kufi">Noto Kufi Arabic</option>
+            <option value="arial">Arial / Tahoma</option>
           </select>
         </div>
       </div>
@@ -160,7 +167,7 @@ let token = localStorage.getItem(TOKEN_KEY) || '';
 let fileSha = null;     // current data.json blob sha, needed to commit an update
 let entries = [];       // in-memory copy of all entries
 let promoText = '';     // in-memory copy of the scrolling promo/ad text
-let settings = {size:'normal', font:'brand'}; // in-memory copy of display settings (clinic name size/font, all screens)
+let settings = {sizeVh:16, fontEn:'fira', fontAr:'tajawal'}; // in-memory copy of display settings (clinic name size/font, all screens)
 let adminTab = 'L';
 let editingId = null;
 let editDraft = {name:'', nameAr:''};
@@ -215,12 +222,16 @@ async function loadFromGithub(){
   const content = decodeURIComponent(escape(atob(json.content.replace(/\n/g, ''))));
   const parsed = JSON.parse(content || '{"entries":[]}');
   const s = (parsed.settings && typeof parsed.settings === 'object') ? parsed.settings : {};
+  let sizeVh = Number(s.sizeVh);
+  if (!Number.isFinite(sizeVh)) sizeVh = 16;
+  sizeVh = Math.min(30, Math.max(10, sizeVh));
   return {
     entries: Array.isArray(parsed.entries) ? parsed.entries : [],
     promo: typeof parsed.promo === 'string' ? parsed.promo : '',
     settings: {
-      size: ['small','normal','large','xlarge'].includes(s.size) ? s.size : 'normal',
-      font: s.font === 'system' ? 'system' : 'brand'
+      sizeVh,
+      fontEn: ['fira','arial'].includes(s.fontEn) ? s.fontEn : 'fira',
+      fontAr: ['tajawal','cairo','kufi','arial'].includes(s.fontAr) ? s.fontAr : 'tajawal'
     }
   };
 }
@@ -272,8 +283,10 @@ async function init(){
     promoText = data.promo;
     promoInput.value = promoText;
     settings = data.settings;
-    sizeSelect.value = settings.size;
-    fontSelect.value = settings.font;
+    sizeRange.value = settings.sizeVh;
+    sizeNumber.value = settings.sizeVh;
+    fontEnSelect.value = settings.fontEn;
+    fontArSelect.value = settings.fontAr;
     statusEl.textContent = 'Connected to GitHub.';
     mainUi.style.display = 'block';
     renderTabs();
@@ -411,10 +424,20 @@ document.getElementById('clearPromoBtn').addEventListener('click', async () => {
   }catch(e){ alert('Could not clear promo text: ' + e.message); }
 });
 
-const sizeSelect = document.getElementById('sizeSelect');
-const fontSelect = document.getElementById('fontSelect');
+const sizeRange = document.getElementById('sizeRange');
+const sizeNumber = document.getElementById('sizeNumber');
+const fontEnSelect = document.getElementById('fontEnSelect');
+const fontArSelect = document.getElementById('fontArSelect');
+sizeRange.addEventListener('input', () => { sizeNumber.value = sizeRange.value; });
+sizeNumber.addEventListener('input', () => {
+  let v = Math.round(Number(sizeNumber.value));
+  if (Number.isFinite(v)) { v = Math.min(30, Math.max(10, v)); sizeRange.value = v; }
+});
 document.getElementById('saveDisplayBtn').addEventListener('click', async () => {
-  const newSettings = {size: sizeSelect.value, font: fontSelect.value};
+  let sizeVh = Math.round(Number(sizeNumber.value));
+  if (!Number.isFinite(sizeVh)) sizeVh = 16;
+  sizeVh = Math.min(30, Math.max(10, sizeVh));
+  const newSettings = {sizeVh, fontEn: fontEnSelect.value, fontAr: fontArSelect.value};
   try{
     await saveToGithub(entries, 'Update clinic name display settings', promoText, newSettings);
     statusEl.textContent = 'Connected to GitHub. Display settings saved.';
